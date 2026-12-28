@@ -1,0 +1,112 @@
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import ErrorBoundary from './components/ErrorBoundary'
+import { AuthProvider } from './auth/AuthProvider'
+import RequireAuth from './auth/RequireAuth'
+
+const ReadinessPage = lazy(() => import('./pages/ReadinessPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const CompanyProfilePage = lazy(() => import('./pages/CompanyProfilePage'))
+const LocationManagementPage = lazy(() => import('./pages/LocationManagementPage'))
+const UserManagementPage = lazy(() => import('./pages/UserManagementPage'))
+const AuditLogPage = lazy(() => import('./pages/AuditLogPage'))
+const OneTimeCodePage = lazy(() => import('./pages/OneTimeCodePage'))
+const ProductCataloguePage = lazy(() => import('./pages/ProductCataloguePage'))
+const PurchasingPage = lazy(() => import('./pages/PurchasingPage'))
+const SalesPage = lazy(() => import('./pages/SalesPage'))
+
+function App() {
+  return (
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <Suspense
+            fallback={
+              <main className="grid min-h-screen place-items-center text-sm text-slate-600">
+                Loading application…
+              </main>
+            }
+          >
+            <Routes>
+              <Route path="/" element={<ReadinessPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/accept-invite" element={<OneTimeCodePage mode="invite" />} />
+              <Route path="/password-reset" element={<OneTimeCodePage mode="reset" />} />
+              <Route
+                path="/company"
+                element={
+                  <RequireAuth permission="company.read">
+                    <CompanyProfilePage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/locations"
+                element={
+                  <RequireAuth permission="locations.read">
+                    <LocationManagementPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/users"
+                element={
+                  <RequireAuth permission="users.read">
+                    <UserManagementPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/audit"
+                element={
+                  <RequireAuth permission="audit.read">
+                    <AuditLogPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/products"
+                element={
+                  <RequireAuth permission="products.read">
+                    <ProductCataloguePage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/purchasing"
+                element={
+                  <RequireAuth permission="purchases.read">
+                    <PurchasingPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/sales"
+                element={
+                  <RequireAuth permission="sales.read">
+                    <SalesPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="*"
+                element={
+                  <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
+                    <section className="max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+                      <h1 className="text-xl font-semibold text-slate-900">Page not found</h1>
+                      <p className="mt-2 text-sm text-slate-600">
+                        This route is not part of the current application foundation.
+                      </p>
+                    </section>
+                  </main>
+                }
+              />
+            </Routes>
+          </Suspense>
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
+  )
+}
+
+export default App
