@@ -105,6 +105,9 @@ export default function HumanResourcesOverviewPage() {
             >
               Analytics
             </Link>
+            <Link className="px-3 py-2 text-sm font-medium text-slate-500" to="/hrms/employees">
+              Employees
+            </Link>
             <Link className="px-3 py-2 text-sm font-medium text-slate-500" to="/hrms/organisation">
               Organization
             </Link>

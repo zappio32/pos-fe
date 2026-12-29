@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LoginInput, SessionResponse } from './api/identity'
+import type { EmployeeOptions, EmployeeListResponse, EmployeeDetail } from './api/employees'
 import App from './App'
 
 const authMocks = vi.hoisted(() => ({
@@ -9,6 +10,20 @@ const authMocks = vi.hoisted(() => ({
   login: vi.fn<(input: LoginInput) => Promise<void>>(),
   logout: vi.fn<() => Promise<void>>(),
   selectLocation: vi.fn<(locationId: string) => Promise<SessionResponse>>(),
+}))
+
+const employeeMocks = vi.hoisted(() => ({
+  getEmployee: vi.fn<(employeeId: string) => Promise<EmployeeDetail>>(),
+  getEmployeeOptions: vi.fn<() => Promise<EmployeeOptions>>(),
+  getEmployees: vi.fn<(search: string) => Promise<EmployeeListResponse>>(),
+}))
+
+vi.mock('./api/employees', () => ({
+  getEmployee: employeeMocks.getEmployee,
+  getEmployeeOptions: employeeMocks.getEmployeeOptions,
+  getEmployees: employeeMocks.getEmployees,
+  createEmployee: vi.fn(),
+  updateEmployee: vi.fn(),
 }))
 
 vi.mock('./api/identity', () => ({
@@ -61,6 +76,8 @@ const adminSession: SessionResponse = {
     'accounting.manage',
     'accounting.post',
     'accounting.cancel',
+    'employees.read',
+    'employees.manage',
   ],
   locations: [
     {
@@ -104,6 +121,20 @@ describe('application routes', () => {
     authMocks.login.mockReset()
     authMocks.logout.mockReset()
     authMocks.selectLocation.mockReset()
+    employeeMocks.getEmployeeOptions.mockReset().mockResolvedValue({
+      locations: [],
+      departments: [],
+      designations: [],
+      reports_to: [],
+      logins: [],
+    })
+    employeeMocks.getEmployee.mockReset()
+    employeeMocks.getEmployees.mockReset().mockResolvedValue({
+      items: [],
+      offset: 0,
+      limit: 100,
+      total: 0,
+    })
   })
 
   it('redirects an unauthenticated root visit to the login page', async () => {
@@ -260,14 +291,39 @@ describe('application routes', () => {
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toHaveTextContent('HR setup')
   })
 
-  it('mounts the employee creation preview under the authenticated shell', async () => {
+  it('mounts the employee creation form under the authorized shell', async () => {
     authMocks.getSession.mockResolvedValue(adminSession)
 
     renderApp('/hrms/employees/new')
 
     expect(await screen.findByRole('heading', { name: 'Employees' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'New employee' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'New employee' })).toBeEnabled()
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toHaveTextContent('HR overview')
+  })
+
+  it('denies employee creation without the employee management permission', async () => {
+    authMocks.getSession.mockResolvedValue(authenticatedSession)
+
+    renderApp('/hrms/employees/new')
+
+    expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'New employee form' })).not.toBeInTheDocument()
+  })
+
+  it('denies employee details without the employee read permission', async () => {
+    authMocks.getSession.mockResolvedValue(authenticatedSession)
+
+    renderApp('/hrms/employees/employee-1')
+
+    expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument()
+  })
+
+  it('denies employee editing without the employee management permission', async () => {
+    authMocks.getSession.mockResolvedValue(authenticatedSession)
+
+    renderApp('/hrms/employees/employee-1/edit')
+
+    expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument()
   })
 
   it('redirects unauthenticated employee creation route visits to login', async () => {

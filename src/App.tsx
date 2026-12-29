@@ -21,6 +21,8 @@ const UniformManagementPage = lazy(() => import('./pages/UniformManagementPage')
 const HumanResourcesOverviewPage = lazy(() => import('./pages/HumanResourcesOverviewPage'))
 const HumanResourcesSetupPage = lazy(() => import('./pages/HumanResourcesSetupPage'))
 const HumanResourcesEmployeeCreationPage = lazy(() => import('./pages/HumanResourcesEmployeeCreationPage'))
+const HumanResourcesEmployeeDirectoryPage = lazy(() => import('./pages/HumanResourcesEmployeeDirectoryPage'))
+const HumanResourcesEmployeeDetailPage = lazy(() => import('./pages/HumanResourcesEmployeeDetailPage'))
 const HumanResourcesOrganizationPage = lazy(() => import('./pages/HumanResourcesOrganizationPage'))
 
 function App() {
@@ -107,7 +109,38 @@ function App() {
                     </RequireAuth>
                   }
                 />
-                <Route path="hrms/employees/new" element={<HumanResourcesEmployeeCreationPage />} />
+                <Route
+                  path="hrms/employees/new"
+                  element={
+                    <RequireAuth permission="employees.manage">
+                      <HumanResourcesEmployeeCreationPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="hrms/employees/:employeeId/edit"
+                  element={
+                    <RequireAuth permission="employees.manage">
+                      <HumanResourcesEmployeeCreationPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="hrms/employees/:employeeId"
+                  element={
+                    <RequireAuth permission="employees.read">
+                      <HumanResourcesEmployeeDetailPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="hrms/employees"
+                  element={
+                    <RequireAuth permission="employees.read">
+                      <HumanResourcesEmployeeDirectoryPage />
+                    </RequireAuth>
+                  }
+                />
                 <Route path="hrms/organisation" element={<HumanResourcesOrganizationPage />} />
                 <Route path="hrms/organisation/:section" element={<HumanResourcesOrganizationPage />} />
                 <Route path="hrms/employers" element={<Navigate to="/hrms/organisation" replace />} />
