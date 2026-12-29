@@ -435,12 +435,38 @@ export interface Customer {
   address: string | null
   address_ar: string | null
   city: string | null
+  birthday_day: number | null
+  birthday_month: number | null
+  emirate: string | null
+  jurisdiction: string | null
+  country_code: string | null
+  street_building: string | null
+  state_or_province: string | null
+  legal_registration_type: string | null
+  legal_registration_number: string | null
+  issuing_authority: string | null
+  passport_country_code: string | null
+  e_invoicing_tin: string | null
+  note: string | null
   active: boolean
 }
 
 export interface CustomerList {
   items: Customer[]
   total: number
+}
+
+export interface CustomerTransaction {
+  kind: 'quotation' | 'sales_order'
+  id: string
+  number: string
+  document_date: string
+  status: string
+  grand_total: string
+}
+
+export interface CustomerTransactionList {
+  items: CustomerTransaction[]
 }
 
 export interface SalesLine {
@@ -512,6 +538,62 @@ export interface SalesOrderList {
   total: number
 }
 
+export interface SalesDeliveryLine {
+  id: string
+  product_id: string
+  unit_id: string
+  product_name: string
+  sku: string | null
+  unit_code: string
+  quantity: string
+}
+
+export interface SalesDelivery {
+  id: string
+  number: string | null
+  customer_id: string
+  location_id: string
+  order_id: string | null
+  delivery_date: string
+  time_slot: string | null
+  driver_or_fitter: string | null
+  delivery_address: string | null
+  status: 'draft' | 'scheduled' | 'posted' | 'cancelled'
+  note: string | null
+  lines: SalesDeliveryLine[]
+}
+
+export interface SalesDeliveryList {
+  items: SalesDelivery[]
+  total: number
+}
+
+export interface SalesInvoice {
+  id: string
+  number: string | null
+  customer_id: string
+  location_id: string
+  order_id: string | null
+  delivery_ids: string[]
+  invoice_type: 'invoice' | 'advance_tax_invoice' | 'credit_note' | 'debit_note'
+  invoice_date: string
+  due_date: string | null
+  customer_reference: string | null
+  prices_include_tax: boolean
+  status: 'draft' | 'posted' | 'cancelled'
+  note: string | null
+  subtotal: string
+  discount_total: string
+  tax_total: string
+  grand_total: string
+  lines: SalesLine[]
+}
+
+export interface SalesInvoiceList {
+  items: SalesInvoice[]
+  total: number
+}
+
 export async function getCustomers(search = ''): Promise<CustomerList> {
   const response = await apiClient.get<CustomerList>('/api/v1/customers', {
     params: search ? { search } : undefined,
@@ -529,6 +611,13 @@ export async function updateCustomer(
   input: Record<string, unknown>,
 ): Promise<Customer> {
   const response = await apiClient.patch<Customer>(`/api/v1/customers/${customerId}`, input)
+  return response.data
+}
+
+export async function getCustomerTransactions(customerId: string): Promise<CustomerTransactionList> {
+  const response = await apiClient.get<CustomerTransactionList>(
+    `/api/v1/customers/${customerId}/transactions`,
+  )
   return response.data
 }
 
@@ -627,6 +716,90 @@ export async function setSalesOrderStatus(
   const response = await apiClient.post<SalesOrder>(
     `/api/v1/sales-orders/${orderId}/status`,
     { status },
+  )
+  return response.data
+}
+
+export async function cancelSalesOrder(orderId: string): Promise<SalesOrder> {
+  const response = await apiClient.post<SalesOrder>(
+    `/api/v1/sales-orders/${orderId}/cancel`,
+  )
+  return response.data
+}
+
+export async function getSalesDeliveries(
+  searchStatus = '',
+  search = '',
+): Promise<SalesDeliveryList> {
+  const response = await apiClient.get<SalesDeliveryList>('/api/v1/sales-deliveries', {
+    params: {
+      ...(searchStatus ? { status: searchStatus } : {}),
+      ...(search ? { search } : {}),
+    },
+  })
+  return response.data
+}
+
+export async function getSalesDelivery(deliveryId: string): Promise<SalesDelivery> {
+  const response = await apiClient.get<SalesDelivery>(
+    `/api/v1/sales-deliveries/${deliveryId}`,
+  )
+  return response.data
+}
+
+export async function createSalesDelivery(input: Record<string, unknown>): Promise<SalesDelivery> {
+  const response = await apiClient.post<SalesDelivery>('/api/v1/sales-deliveries', input)
+  return response.data
+}
+
+export async function setSalesDeliveryStatus(
+  deliveryId: string,
+  status: 'scheduled' | 'posted' | 'cancelled',
+): Promise<SalesDelivery> {
+  const response = await apiClient.post<SalesDelivery>(
+    `/api/v1/sales-deliveries/${deliveryId}/status`,
+    { status },
+  )
+  return response.data
+}
+
+export async function getSalesInvoices(
+  invoiceType = '',
+  status = '',
+  search = '',
+): Promise<SalesInvoiceList> {
+  const response = await apiClient.get<SalesInvoiceList>('/api/v1/sales-invoices', {
+    params: {
+      ...(invoiceType ? { invoice_type: invoiceType } : {}),
+      ...(status ? { status } : {}),
+      ...(search ? { search } : {}),
+    },
+  })
+  return response.data
+}
+
+export async function getSalesInvoice(invoiceId: string): Promise<SalesInvoice> {
+  const response = await apiClient.get<SalesInvoice>(
+    `/api/v1/sales-invoices/${invoiceId}`,
+  )
+  return response.data
+}
+
+export async function createSalesInvoice(input: Record<string, unknown>): Promise<SalesInvoice> {
+  const response = await apiClient.post<SalesInvoice>('/api/v1/sales-invoices', input)
+  return response.data
+}
+
+export async function postSalesInvoice(invoiceId: string): Promise<SalesInvoice> {
+  const response = await apiClient.post<SalesInvoice>(
+    `/api/v1/sales-invoices/${invoiceId}/post`,
+  )
+  return response.data
+}
+
+export async function cancelSalesInvoice(invoiceId: string): Promise<SalesInvoice> {
+  const response = await apiClient.post<SalesInvoice>(
+    `/api/v1/sales-invoices/${invoiceId}/cancel`,
   )
   return response.data
 }

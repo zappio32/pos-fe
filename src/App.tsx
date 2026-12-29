@@ -1,11 +1,13 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import ErrorBoundary from './components/ErrorBoundary'
+import AuthenticatedLayout from './components/AuthenticatedLayout'
 import { AuthProvider } from './auth/AuthProvider'
 import RequireAuth from './auth/RequireAuth'
 
 const ReadinessPage = lazy(() => import('./pages/ReadinessPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const CompanyProfilePage = lazy(() => import('./pages/CompanyProfilePage'))
 const LocationManagementPage = lazy(() => import('./pages/LocationManagementPage'))
 const UserManagementPage = lazy(() => import('./pages/UserManagementPage'))
@@ -14,6 +16,12 @@ const OneTimeCodePage = lazy(() => import('./pages/OneTimeCodePage'))
 const ProductCataloguePage = lazy(() => import('./pages/ProductCataloguePage'))
 const PurchasingPage = lazy(() => import('./pages/PurchasingPage'))
 const SalesPage = lazy(() => import('./pages/SalesPage'))
+const AccountingPage = lazy(() => import('./pages/AccountingPage'))
+const UniformManagementPage = lazy(() => import('./pages/UniformManagementPage'))
+const HumanResourcesOverviewPage = lazy(() => import('./pages/HumanResourcesOverviewPage'))
+const HumanResourcesSetupPage = lazy(() => import('./pages/HumanResourcesSetupPage'))
+const HumanResourcesEmployeeCreationPage = lazy(() => import('./pages/HumanResourcesEmployeeCreationPage'))
+const HumanResourcesOrganizationPage = lazy(() => import('./pages/HumanResourcesOrganizationPage'))
 
 function App() {
   return (
@@ -28,66 +36,86 @@ function App() {
             }
           >
             <Routes>
-              <Route path="/" element={<ReadinessPage />} />
+              <Route path="/system" element={<ReadinessPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/accept-invite" element={<OneTimeCodePage mode="invite" />} />
               <Route path="/password-reset" element={<OneTimeCodePage mode="reset" />} />
-              <Route
-                path="/company"
-                element={
-                  <RequireAuth permission="company.read">
-                    <CompanyProfilePage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/locations"
-                element={
-                  <RequireAuth permission="locations.read">
-                    <LocationManagementPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/users"
-                element={
-                  <RequireAuth permission="users.read">
-                    <UserManagementPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/audit"
-                element={
-                  <RequireAuth permission="audit.read">
-                    <AuditLogPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/products"
-                element={
-                  <RequireAuth permission="products.read">
-                    <ProductCataloguePage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/purchasing"
-                element={
-                  <RequireAuth permission="purchases.read">
-                    <PurchasingPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/sales"
-                element={
-                  <RequireAuth permission="sales.read">
-                    <SalesPage />
-                  </RequireAuth>
-                }
-              />
+              <Route element={<RequireAuth><AuthenticatedLayout /></RequireAuth>}>
+                <Route index element={<Navigate to="/dashboard" replace />} />
+                <Route path="dashboard" element={<DashboardPage />} />
+                <Route
+                  path="company"
+                  element={
+                    <RequireAuth permission="company.read">
+                      <CompanyProfilePage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="locations"
+                  element={
+                    <RequireAuth permission="locations.read">
+                      <LocationManagementPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="users"
+                  element={
+                    <RequireAuth permission="users.read">
+                      <UserManagementPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="audit"
+                  element={
+                    <RequireAuth permission="audit.read">
+                      <AuditLogPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="products"
+                  element={
+                    <RequireAuth permission="products.read">
+                      <ProductCataloguePage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="purchasing"
+                  element={
+                    <RequireAuth permission="purchases.read">
+                      <PurchasingPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="sales"
+                  element={
+                    <RequireAuth permission="sales.read">
+                      <SalesPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="accounting"
+                  element={
+                    <RequireAuth permission="accounting.read">
+                      <AccountingPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route path="hrms/employees/new" element={<HumanResourcesEmployeeCreationPage />} />
+                <Route path="hrms/organisation" element={<HumanResourcesOrganizationPage />} />
+                <Route path="hrms/organisation/:section" element={<HumanResourcesOrganizationPage />} />
+                <Route path="hrms/employers" element={<Navigate to="/hrms/organisation" replace />} />
+                <Route path="hrms/organization" element={<Navigate to="/hrms/organisation" replace />} />
+                <Route path="hrms/setup/*" element={<HumanResourcesSetupPage />} />
+                <Route path="hrms/*" element={<HumanResourcesOverviewPage />} />
+                <Route path="uniform/*" element={<UniformManagementPage />} />
+              </Route>
               <Route
                 path="*"
                 element={

@@ -195,6 +195,9 @@ function EditLocationForm({
 function LocationManagementPage() {
   const queryClient = useQueryClient()
   const { session } = useAuth()
+  const canManageLocations = session?.permissions.includes('locations.manage') ?? false
+  const canReadCompany = session?.permissions.includes('company.read') ?? false
+  const canReadUsers = session?.permissions.includes('users.read') ?? false
   const [activeTab, setActiveTab] = useState<LocationTab>('branches')
   const [editingId, setEditingId] = useState<string | null>(null)
   const locationsQuery = useQuery({
@@ -290,12 +293,16 @@ function LocationManagementPage() {
             <p className="mt-1 text-xs text-slate-500">{session?.tenant_name} · Locations</p>
           </div>
           <nav aria-label="Company administration" className="flex items-center gap-4 text-sm">
-            <Link className="font-medium text-indigo-700 hover:text-indigo-900" to="/company">
-              Company profile
-            </Link>
-            <Link className="text-slate-600 hover:text-slate-900" to="/users">
-              Users
-            </Link>
+            {canReadCompany && (
+              <Link className="font-medium text-indigo-700 hover:text-indigo-900" to="/company">
+                Company profile
+              </Link>
+            )}
+            {canReadUsers && (
+              <Link className="text-slate-600 hover:text-slate-900" to="/users">
+                Users
+              </Link>
+            )}
           </nav>
         </div>
       </header>
@@ -357,125 +364,127 @@ function LocationManagementPage() {
           </p>
         )}
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex items-start gap-3">
-            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700">
-              <Plus aria-hidden="true" size={18} />
+        {canManageLocations && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex items-start gap-3">
+              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700">
+                <Plus aria-hidden="true" size={18} />
+              </div>
+              <div>
+                <h2 className="font-semibold text-slate-950">
+                  Add {activeTab === 'branches' ? 'branch' : 'location'}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Codes are unique within this company. A code is optional.
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-semibold text-slate-950">
-                Add {activeTab === 'branches' ? 'branch' : 'location'}
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Codes are unique within this company. A code is optional.
-              </p>
-            </div>
-          </div>
-          <form
-            className="mt-5 grid gap-4 md:grid-cols-[1fr_0.7fr_0.8fr_auto]"
-            onSubmit={createForm.handleSubmit((values) =>
-              createMutation.mutate({
-                ...values,
-                code: values.code || null,
-                name_ar: values.name_ar || null,
-                contact_email: values.contact_email || null,
-                contact_phone: values.contact_phone || null,
-                address: values.address || null,
-                address_ar: values.address_ar || null,
-                emirate: values.emirate || null,
-              }),
-            )}
-          >
-            <label className="block">
-              <span className="text-sm font-medium text-slate-800">Name</span>
-              <input className={fieldClass} {...createForm.register('name')} />
-              {createForm.formState.errors.name && (
-                <span className="mt-1 block text-xs text-rose-700">
-                  {createForm.formState.errors.name.message}
-                </span>
+            <form
+              className="mt-5 grid gap-4 md:grid-cols-[1fr_0.7fr_0.8fr_auto]"
+              onSubmit={createForm.handleSubmit((values) =>
+                createMutation.mutate({
+                  ...values,
+                  code: values.code || null,
+                  name_ar: values.name_ar || null,
+                  contact_email: values.contact_email || null,
+                  contact_phone: values.contact_phone || null,
+                  address: values.address || null,
+                  address_ar: values.address_ar || null,
+                  emirate: values.emirate || null,
+                }),
               )}
-            </label>
-            {activeTab === 'branches' && (
-              <>
+            >
                 <label className="block">
-                  <span className="text-sm font-medium text-slate-800">Name (Arabic)</span>
-                  <input className={fieldClass} dir="auto" {...createForm.register('name_ar')} />
-                </label>
-                <label className="block">
-                  <span className="text-sm font-medium text-slate-800">Email</span>
-                  <input
-                    className={fieldClass}
-                    type="email"
-                    {...createForm.register('contact_email')}
-                  />
-                  {createForm.formState.errors.contact_email && (
+                  <span className="text-sm font-medium text-slate-800">Name</span>
+                  <input className={fieldClass} {...createForm.register('name')} />
+                  {createForm.formState.errors.name && (
                     <span className="mt-1 block text-xs text-rose-700">
-                      {createForm.formState.errors.contact_email.message}
+                      {createForm.formState.errors.name.message}
                     </span>
                   )}
                 </label>
+                {activeTab === 'branches' && (
+                  <>
+                    <label className="block">
+                      <span className="text-sm font-medium text-slate-800">Name (Arabic)</span>
+                      <input className={fieldClass} dir="auto" {...createForm.register('name_ar')} />
+                    </label>
+                    <label className="block">
+                      <span className="text-sm font-medium text-slate-800">Email</span>
+                      <input
+                        className={fieldClass}
+                        type="email"
+                        {...createForm.register('contact_email')}
+                      />
+                      {createForm.formState.errors.contact_email && (
+                        <span className="mt-1 block text-xs text-rose-700">
+                          {createForm.formState.errors.contact_email.message}
+                        </span>
+                      )}
+                    </label>
+                    <label className="block">
+                      <span className="text-sm font-medium text-slate-800">Phone</span>
+                      <input className={fieldClass} {...createForm.register('contact_phone')} />
+                    </label>
+                    <label className="block">
+                      <span className="text-sm font-medium text-slate-800">Emirate</span>
+                      <select className={fieldClass} {...createForm.register('emirate')}>
+                        <option value="">Select an emirate</option>
+                        {emirates.map((emirate) => <option key={emirate}>{emirate}</option>)}
+                      </select>
+                    </label>
+                    <label className="block">
+                      <span className="text-sm font-medium text-slate-800">Address</span>
+                      <textarea
+                        className={`${fieldClass} min-h-20 py-2`}
+                        {...createForm.register('address')}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-sm font-medium text-slate-800">Address (Arabic)</span>
+                      <textarea
+                        className={`${fieldClass} min-h-20 py-2`}
+                        dir="auto"
+                        {...createForm.register('address_ar')}
+                      />
+                    </label>
+                  </>
+                )}
                 <label className="block">
-                  <span className="text-sm font-medium text-slate-800">Phone</span>
-                  <input className={fieldClass} {...createForm.register('contact_phone')} />
+                  <span className="text-sm font-medium text-slate-800">Code</span>
+                  <input className={fieldClass} {...createForm.register('code')} />
+                  {createForm.formState.errors.code && (
+                    <span className="mt-1 block text-xs text-rose-700">
+                      {createForm.formState.errors.code.message}
+                    </span>
+                  )}
                 </label>
-                <label className="block">
-                  <span className="text-sm font-medium text-slate-800">Emirate</span>
-                  <select className={fieldClass} {...createForm.register('emirate')}>
-                    <option value="">Select an emirate</option>
-                    {emirates.map((emirate) => <option key={emirate}>{emirate}</option>)}
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="text-sm font-medium text-slate-800">Address</span>
-                  <textarea
-                    className={`${fieldClass} min-h-20 py-2`}
-                    {...createForm.register('address')}
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-sm font-medium text-slate-800">Address (Arabic)</span>
-                  <textarea
-                    className={`${fieldClass} min-h-20 py-2`}
-                    dir="auto"
-                    {...createForm.register('address_ar')}
-                  />
-                </label>
-              </>
-            )}
-            <label className="block">
-              <span className="text-sm font-medium text-slate-800">Code</span>
-              <input className={fieldClass} {...createForm.register('code')} />
-              {createForm.formState.errors.code && (
-                <span className="mt-1 block text-xs text-rose-700">
-                  {createForm.formState.errors.code.message}
-                </span>
-              )}
-            </label>
-            {activeTab === 'branches' ? (
-              <label className="block">
-                <span className="text-sm font-medium text-slate-800">Type</span>
-                <input className={fieldClass} value="Branch" readOnly />
-              </label>
-            ) : (
-              <label className="block">
-                <span className="text-sm font-medium text-slate-800">Type</span>
-                <select className={fieldClass} {...createForm.register('location_type')}>
-                  {otherLocationTypes.map((type) => (
-                    <option key={type} value={type}>{type}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <button
-              className="mt-6 inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={createMutation.isPending}
-              type="submit"
-            >
-              {createMutation.isPending && <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />}
-              Add
-            </button>
-          </form>
-        </section>
+                {activeTab === 'branches' ? (
+                  <label className="block">
+                    <span className="text-sm font-medium text-slate-800">Type</span>
+                    <input className={fieldClass} value="Branch" readOnly />
+                  </label>
+                ) : (
+                  <label className="block">
+                    <span className="text-sm font-medium text-slate-800">Type</span>
+                    <select className={fieldClass} {...createForm.register('location_type')}>
+                      {otherLocationTypes.map((type) => (
+                        <option key={type} value={type}>{type}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <button
+                  className="mt-6 inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  disabled={createMutation.isPending}
+                  type="submit"
+                >
+                  {createMutation.isPending && <LoaderCircle aria-hidden="true" className="animate-spin" size={16} />}
+                  Add
+                </button>
+              </form>
+          </section>
+        )}
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
@@ -511,13 +520,13 @@ function LocationManagementPage() {
                     <th className="px-4 py-3">Contact</th>
                     <th className="px-4 py-3">Emirate</th>
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Actions</th>
+                    {canManageLocations && <th className="px-4 py-3">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {visibleLocations.map((location) => (
                     <tr className="border-t border-slate-100" key={location.id}>
-                      {editingId === location.id ? (
+                      {canManageLocations && editingId === location.id ? (
                         <td className="px-4 py-4" colSpan={7}>
                           <EditLocationForm
                             isSaving={updateMutation.isPending}
@@ -558,27 +567,29 @@ function LocationManagementPage() {
                               {location.active ? 'Active' : 'Inactive'}
                             </span>
                           </td>
-                          <td className="px-4 py-4">
-                            <div className="flex items-center gap-3 text-sm">
-                              <button
-                                className="inline-flex items-center gap-1 font-medium text-indigo-700 hover:text-indigo-900"
-                                disabled={updateMutation.isPending}
-                                onClick={() => setEditingId(location.id)}
-                                type="button"
-                              >
-                                <Pencil aria-hidden="true" size={14} />
-                                Edit
-                              </button>
-                              <button
-                                className="font-medium text-slate-700 hover:text-slate-950 disabled:opacity-60"
-                                disabled={updateMutation.isPending}
-                                onClick={() => toggleLocationStatus(location)}
-                                type="button"
-                              >
-                                {location.active ? 'Deactivate' : 'Activate'}
-                              </button>
-                            </div>
-                          </td>
+                          {canManageLocations && (
+                            <td className="px-4 py-4">
+                              <div className="flex items-center gap-3 text-sm">
+                                <button
+                                  className="inline-flex items-center gap-1 font-medium text-indigo-700 hover:text-indigo-900"
+                                  disabled={updateMutation.isPending}
+                                  onClick={() => setEditingId(location.id)}
+                                  type="button"
+                                >
+                                  <Pencil aria-hidden="true" size={14} />
+                                  Edit
+                                </button>
+                                <button
+                                  className="font-medium text-slate-700 hover:text-slate-950 disabled:opacity-60"
+                                  disabled={updateMutation.isPending}
+                                  onClick={() => toggleLocationStatus(location)}
+                                  type="button"
+                                >
+                                  {location.active ? 'Deactivate' : 'Activate'}
+                                </button>
+                              </div>
+                            </td>
+                          )}
                         </>
                       )}
                     </tr>

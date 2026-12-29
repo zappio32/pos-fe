@@ -61,7 +61,8 @@ describe('CompanyProfilePage', () => {
   it('keeps company code read-only and saves the tenant profile without sending the code', async () => {
     renderPage()
 
-    const companyName = await screen.findByLabelText('Company legal name')
+    await screen.findByDisplayValue('Example Company')
+    const companyName = screen.getByLabelText('Company legal name')
     const companyCode = screen.getByDisplayValue('example') as HTMLInputElement
     expect(companyCode.readOnly).toBe(true)
 

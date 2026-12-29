@@ -26,7 +26,7 @@ function LoginPage() {
   const navigate = useNavigate()
   const mutation = useMutation({
     mutationFn: login,
-    onSuccess: () => navigate('/users', { replace: true }),
+    onSuccess: () => navigate('/dashboard', { replace: true }),
   })
   const {
     register,
@@ -46,7 +46,7 @@ function LoginPage() {
   }
 
   if (session) {
-    return <Navigate to="/users" replace />
+    return <Navigate to="/dashboard" replace />
   }
 
   return (
