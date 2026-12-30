@@ -1,14 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createEmployee,
   getEmployee,
+  getEmployeeHistory,
   getEmployeeOptions,
   getEmployees,
+  markEmployeeJoined,
+  recordEmployeeLeaving,
   updateEmployee,
 } from '../api/employees'
+import type { EmployeeDetail, EmployeeStatus } from '../api/employees'
 import { useAuth } from '../auth/AuthContext'
 import HumanResourcesEmployeeCreationPage from './HumanResourcesEmployeeCreationPage'
 import HumanResourcesEmployeeDetailPage from './HumanResourcesEmployeeDetailPage'
@@ -18,8 +22,11 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('../api/employees', () => ({
   createEmployee: vi.fn(),
   getEmployee: vi.fn(),
+  getEmployeeHistory: vi.fn(),
   getEmployeeOptions: vi.fn(),
   getEmployees: vi.fn(),
+  markEmployeeJoined: vi.fn(),
+  recordEmployeeLeaving: vi.fn(),
   updateEmployee: vi.fn(),
 }))
 
@@ -29,6 +36,26 @@ const employeeOptions = {
   designations: [{ id: 'designation-1', name: 'Manager' }],
   reports_to: [{ id: 'manager-1', name: 'Team lead' }],
   logins: [{ id: 'login-1', name: 'Existing user', user_identifier: 'existing.user' }],
+}
+
+function employeeProfile(status: EmployeeStatus = 'Joining'): EmployeeDetail {
+  return {
+    id: 'employee-1',
+    full_name: 'Jordan Lee',
+    reports_to_name: null,
+    designation_name: 'Manager',
+    department_name: 'Operations',
+    work_location_name: 'Main store',
+    status,
+    joining_date: null,
+    leaving_date: null,
+    mobile: '5550100',
+    work_email: 'jordan@example.com',
+    employer_registration: null,
+    visa_sponsor: null,
+    nationality: null,
+    grade: null,
+  }
 }
 
 function renderRoutes(initialEntry = '/hrms/employees/new') {
@@ -78,12 +105,15 @@ describe('HumanResourcesEmployeeCreationPage', () => {
     })
     vi.mocked(getEmployeeOptions).mockReset().mockResolvedValue(employeeOptions)
     vi.mocked(getEmployee).mockReset()
+    vi.mocked(getEmployeeHistory).mockReset().mockResolvedValue({ items: [] })
     vi.mocked(getEmployees).mockReset().mockResolvedValue({
       items: [],
       offset: 0,
-      limit: 100,
+      limit: 50,
       total: 0,
     })
+    vi.mocked(markEmployeeJoined).mockReset()
+    vi.mocked(recordEmployeeLeaving).mockReset()
     vi.mocked(createEmployee).mockReset()
     vi.mocked(updateEmployee).mockReset()
   })
@@ -158,6 +188,7 @@ describe('HumanResourcesEmployeeCreationPage', () => {
     vi.mocked(createEmployee).mockResolvedValue({
       id: 'employee-1',
       full_name: 'Jordan Lee',
+      status: 'Joining',
       created_at: '2026-12-29T12:00:00Z',
       updated_at: '2026-12-29T12:00:00Z',
     })
@@ -223,22 +254,63 @@ describe('HumanResourcesEmployeeCreationPage', () => {
     expect(screen.getByRole('columnheader', { name: 'Department' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Work location' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Current (not left)' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Joining' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Active' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Left' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Any status' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Current (not left)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Joining' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Joining' }))
+    await waitFor(() => expect(getEmployees).toHaveBeenLastCalledWith('', 'ONBOARDING', 0, 50))
+    fireEvent.click(screen.getByRole('button', { name: 'Current (not left)' }))
+    await waitFor(() => expect(getEmployees).toHaveBeenLastCalledWith('', 'current', 0, 50))
 
     const searchInput = await screen.findByRole('searchbox', { name: 'Find an employee' })
     fireEvent.change(searchInput, { target: { value: 'Jordan' } })
-    expect(getEmployees).toHaveBeenLastCalledWith('')
+    expect(getEmployees).toHaveBeenLastCalledWith('', 'current', 0, 50)
 
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-    await waitFor(() => expect(getEmployees).toHaveBeenLastCalledWith('Jordan'))
+    await waitFor(() =>
+      expect(getEmployees).toHaveBeenLastCalledWith('Jordan', 'current', 0, 50),
+    )
     expect(
       await screen.findByText('No match. Check the spelling, or add a new one.'),
     ).toBeInTheDocument()
+  })
+
+  it('loads the next directory page using the current offset and status filter', async () => {
+    const firstPage = Array.from({ length: 50 }, (_, index) => ({
+      id: `employee-${index + 1}`,
+      full_name: `Employee ${index + 1}`,
+      designation_name: null,
+      department_name: null,
+      work_location_name: null,
+      status: 'Joining' as const,
+      joining_date: null,
+    }))
+    const secondPageItem = {
+      id: 'employee-51',
+      full_name: 'Employee 51',
+      designation_name: null,
+      department_name: null,
+      work_location_name: null,
+      status: 'Joining' as const,
+      joining_date: null,
+    }
+    vi.mocked(getEmployees).mockImplementation(async (_search, _show, offset, limit) => ({
+      items: offset === 0 ? firstPage : [secondPageItem],
+      offset,
+      limit,
+      total: 51,
+    }))
+    renderRoutes('/hrms/employees')
+
+    expect(await screen.findByText('Showing 1–50 of 51')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(await screen.findByRole('link', { name: 'Employee 51' })).toBeInTheDocument()
+    expect(await screen.findByText('Showing 51–51 of 51')).toBeInTheDocument()
+    expect(getEmployees).toHaveBeenLastCalledWith('', 'current', 50, 50)
   })
 
   it('opens employee details from the directory without returning payment data', async () => {
@@ -250,11 +322,12 @@ describe('HumanResourcesEmployeeCreationPage', () => {
           designation_name: 'Manager',
           department_name: 'Operations',
           work_location_name: 'Main store',
+          status: 'Joining',
           joining_date: '2026-12-01',
         },
       ],
       offset: 0,
-      limit: 100,
+      limit: 50,
       total: 1,
     })
     vi.mocked(getEmployee).mockResolvedValue({
@@ -264,7 +337,9 @@ describe('HumanResourcesEmployeeCreationPage', () => {
       designation_name: 'Manager',
       department_name: 'Operations',
       work_location_name: 'Main store',
+      status: 'Joining',
       joining_date: '2026-12-01',
+      leaving_date: null,
       mobile: '5550100',
       work_email: 'jordan@example.com',
       employer_registration: null,
@@ -275,10 +350,10 @@ describe('HumanResourcesEmployeeCreationPage', () => {
     renderRoutes('/hrms/employees')
 
     await screen.findByRole('link', { name: 'Jordan Lee' })
-    expect(screen.getAllByText('Not tracked')).toHaveLength(2)
+    expect(screen.getAllByText('Joining')).toHaveLength(2)
     expect(
       screen.getByText(
-        'Status filters are unavailable because employee lifecycle status is not stored in New POS.',
+        'Employee numbers are not shown because their generation rules are not verified.',
       ),
     ).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('link', { name: 'Jordan Lee' }))
@@ -288,6 +363,85 @@ describe('HumanResourcesEmployeeCreationPage', () => {
     expect(getEmployee).toHaveBeenCalledWith('employee-1')
   })
 
+  it('marks a Joining employee as Active using the required first working day', async () => {
+    vi.mocked(getEmployee).mockResolvedValue(employeeProfile())
+    vi.mocked(markEmployeeJoined).mockResolvedValue(employeeProfile('Active'))
+    renderRoutes('/hrms/employees/employee-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as joined' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Mark as joined' })
+    const date = within(dialog).getByLabelText('First working day') as HTMLInputElement
+    expect(date.required).toBe(true)
+    expect(date.value).not.toBe('')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as joined' }))
+
+    await screen.findByText('Jordan Lee is now active.')
+    expect(markEmployeeJoined).toHaveBeenCalledWith('employee-1', date.value)
+  })
+
+  it('requires a leaving date and reason before recording an employee leaving', async () => {
+    vi.mocked(getEmployee).mockResolvedValue(employeeProfile())
+    vi.mocked(recordEmployeeLeaving).mockResolvedValue(employeeProfile('Left'))
+    renderRoutes('/hrms/employees/employee-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Record leaving' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Record leaving' })
+    const date = within(dialog).getByLabelText('Last working day') as HTMLInputElement
+    const reason = within(dialog).getByRole('textbox', { name: 'Reason' }) as HTMLInputElement
+    expect(date.required).toBe(true)
+    expect(date.value).not.toBe('')
+    expect(reason.required).toBe(true)
+
+    fireEvent.change(reason, { target: { value: 'Resigned' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record leaving' }))
+
+    await screen.findByText('Jordan Lee was recorded as left.')
+    expect(recordEmployeeLeaving).toHaveBeenCalledWith('employee-1', date.value, 'Resigned')
+  })
+
+  it('copies the displayed phone number from the employee profile', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    vi.mocked(getEmployee).mockResolvedValue(employeeProfile())
+    renderRoutes('/hrms/employees/employee-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy: Phone' }))
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('5550100'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('surfaces clipboard failures', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('Clipboard unavailable'))
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    vi.mocked(getEmployee).mockResolvedValue(employeeProfile())
+    renderRoutes('/hrms/employees/employee-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy: Phone' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Phone number could not be copied.',
+    )
+  })
+
+  it('does not offer the copy action when no phone is set', async () => {
+    vi.mocked(getEmployee).mockResolvedValue({
+      ...employeeProfile(),
+      mobile: null,
+    })
+    renderRoutes('/hrms/employees/employee-1')
+
+    await screen.findByRole('heading', { name: 'Jordan Lee' })
+    expect(screen.queryByRole('button', { name: 'Copy: Phone' })).not.toBeInTheDocument()
+  })
+
   it('prefills and saves employee edits, then returns to the profile', async () => {
     vi.mocked(getEmployee).mockResolvedValue({
       id: 'employee-1',
@@ -295,7 +449,9 @@ describe('HumanResourcesEmployeeCreationPage', () => {
       designation_name: 'Manager',
       department_name: 'Operations',
       work_location_name: 'Main store',
+      status: 'Joining',
       joining_date: '2026-12-01',
+      leaving_date: null,
       reports_to_name: null,
       mobile: '5550100',
       work_email: 'jordan@example.com',
@@ -324,6 +480,7 @@ describe('HumanResourcesEmployeeCreationPage', () => {
     vi.mocked(updateEmployee).mockResolvedValue({
       id: 'employee-1',
       full_name: 'Jordan Lee Updated',
+      status: 'Joining',
       created_at: '2026-12-29T12:00:00Z',
       updated_at: '2026-12-29T12:05:00Z',
     })
@@ -354,7 +511,9 @@ describe('HumanResourcesEmployeeCreationPage', () => {
       designation_name: null,
       department_name: null,
       work_location_name: null,
+      status: 'Joining',
       joining_date: null,
+      leaving_date: null,
       reports_to_name: null,
       mobile: null,
       work_email: null,
@@ -395,7 +554,9 @@ describe('HumanResourcesEmployeeCreationPage', () => {
       designation_name: null,
       department_name: null,
       work_location_name: null,
+      status: 'Joining',
       joining_date: null,
+      leaving_date: null,
       reports_to_name: null,
       mobile: null,
       work_email: null,

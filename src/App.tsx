@@ -24,6 +24,8 @@ const HumanResourcesEmployeeCreationPage = lazy(() => import('./pages/HumanResou
 const HumanResourcesEmployeeDirectoryPage = lazy(() => import('./pages/HumanResourcesEmployeeDirectoryPage'))
 const HumanResourcesEmployeeDetailPage = lazy(() => import('./pages/HumanResourcesEmployeeDetailPage'))
 const HumanResourcesOrganizationPage = lazy(() => import('./pages/HumanResourcesOrganizationPage'))
+const HRAnalyticsPage = lazy(() => import('./pages/HRAnalyticsPage'))
+const HRModulesPage = lazy(() => import('./pages/HRModulesPage'))
 
 function App() {
   return (
@@ -146,6 +148,9 @@ function App() {
                 <Route path="hrms/employers" element={<Navigate to="/hrms/organisation" replace />} />
                 <Route path="hrms/organization" element={<Navigate to="/hrms/organisation" replace />} />
                 <Route path="hrms/setup/*" element={<HumanResourcesSetupPage />} />
+                <Route path="hrms/modules/:module" element={<HRModulesPage />} />
+                <Route path="hrms/analytics" element={<HRAnalyticsPage />} />
+                <Route path="hrms/analytics/:category" element={<HRAnalyticsPage />} />
                 <Route path="hrms/*" element={<HumanResourcesOverviewPage />} />
                 <Route path="uniform/*" element={<UniformManagementPage />} />
               </Route>

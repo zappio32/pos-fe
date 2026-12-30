@@ -1,5 +1,7 @@
 import { apiClient } from './client'
 
+export type EmployeeStatus = 'Joining' | 'Active' | 'Left'
+
 export interface EmployeeReference {
   id: string
   name: string
@@ -54,6 +56,7 @@ export interface EmployeeInput {
 export interface Employee {
   id: string
   full_name: string
+  status: EmployeeStatus | null
   created_at: string
   updated_at: string
 }
@@ -71,11 +74,14 @@ export interface EmployeeListItem {
   designation_name: string | null
   department_name: string | null
   work_location_name: string | null
+  status: EmployeeStatus | null
   joining_date: string | null
 }
 
 export interface EmployeeDetail extends EmployeeListItem {
   reports_to_name: string | null
+  leaving_date: string | null
+  leaving_reason?: string | null
   mobile: string | null
   work_email: string | null
   employer_registration: string | null
@@ -107,14 +113,31 @@ export interface EmployeeDetail extends EmployeeListItem {
   bank_routing_code?: string | null
 }
 
+export interface EmployeeHistoryEvent {
+  id: string
+  event_type: string
+  actor_name: string | null
+  created_at: string
+  details: Record<string, unknown> | null
+}
+
+export interface EmployeeHistoryResponse {
+  items: EmployeeHistoryEvent[]
+}
+
 export async function getEmployeeOptions(): Promise<EmployeeOptions> {
   const response = await apiClient.get<EmployeeOptions>('/api/v1/employees/options')
   return response.data
 }
 
-export async function getEmployees(q: string): Promise<EmployeeListResponse> {
+export async function getEmployees(
+  q: string,
+  show: string,
+  offset: number,
+  limit: number,
+): Promise<EmployeeListResponse> {
   const response = await apiClient.get<EmployeeListResponse>('/api/v1/employees', {
-    params: { q: q || undefined, limit: 100 },
+    params: { q: q || undefined, show, offset, limit },
   })
   return response.data
 }
@@ -134,5 +157,37 @@ export async function updateEmployee(
   input: EmployeeInput,
 ): Promise<Employee> {
   const response = await apiClient.patch<Employee>(`/api/v1/employees/${employeeId}`, input)
+  return response.data
+}
+
+export async function markEmployeeJoined(
+  employeeId: string,
+  firstWorkingDay: string,
+): Promise<EmployeeDetail> {
+  const response = await apiClient.post<EmployeeDetail>(
+    `/api/v1/employees/${employeeId}/mark-as-joined`,
+    { first_working_day: firstWorkingDay },
+  )
+  return response.data
+}
+
+export async function recordEmployeeLeaving(
+  employeeId: string,
+  lastWorkingDay: string,
+  reason: string,
+): Promise<EmployeeDetail> {
+  const response = await apiClient.post<EmployeeDetail>(
+    `/api/v1/employees/${employeeId}/record-leaving`,
+    { last_working_day: lastWorkingDay, reason },
+  )
+  return response.data
+}
+
+export async function getEmployeeHistory(
+  employeeId: string,
+): Promise<EmployeeHistoryResponse> {
+  const response = await apiClient.get<EmployeeHistoryResponse>(
+    `/api/v1/employees/${employeeId}/history`,
+  )
   return response.data
 }

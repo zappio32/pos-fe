@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 
 const overviewSections = [
   { title: 'People', links: ['Employees', 'Employer registration', 'Documents'] },
@@ -16,6 +17,11 @@ const analyticsSections = [
   'KPI setup',
   'Performance lifecycle',
   'Attendance patterns',
+  'Expiring documents',
+  'Contracts',
+  'PRO processes',
+  'Insurance',
+  'Nationality',
 ]
 
 function UiOnlyNotice() {
@@ -76,6 +82,7 @@ function Analytics() {
 
 export default function HumanResourcesOverviewPage() {
   const { pathname } = useLocation()
+  const { session } = useAuth()
   const isAnalytics = pathname.replace(/\/$/, '').endsWith('/analytics')
 
   return (
@@ -111,9 +118,14 @@ export default function HumanResourcesOverviewPage() {
             <Link className="px-3 py-2 text-sm font-medium text-slate-500" to="/hrms/organisation">
               Organization
             </Link>
-            <Link className="px-3 py-2 text-sm font-medium text-slate-500" to="/hrms/employees/new">
-              New employee
+            <Link className="px-3 py-2 text-sm font-medium text-slate-500" to="/hrms/modules/recruitment">
+              HR modules
             </Link>
+            {session?.permissions.includes('employees.manage') && (
+              <Link className="px-3 py-2 text-sm font-medium text-slate-500" to="/hrms/employees/new">
+                New employee
+              </Link>
+            )}
             <Link className="px-3 py-2 text-sm font-medium text-slate-500" to="/uniform">
               Uniform
             </Link>

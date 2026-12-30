@@ -3,10 +3,12 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { getApiErrorMessage } from '../api/errors'
 import { getEmployees } from '../api/employees'
+import { useAuth } from '../auth/AuthContext'
 
 const fieldClass =
   'min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100'
 
+const pageSize = 50
 const statusFilters = [
   { label: 'Current (not left)', query: 'current' },
   { label: 'Joining', query: 'ONBOARDING' },
@@ -18,15 +20,19 @@ const statusFilters = [
 export default function HumanResourcesEmployeeDirectoryPage() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
+  const [show, setShow] = useState('current')
+  const [offset, setOffset] = useState(0)
   const location = useLocation()
+  const { session } = useAuth()
   const employeesQuery = useQuery({
-    queryKey: ['hrms', 'employees', search],
-    queryFn: () => getEmployees(search),
+    queryKey: ['hrms', 'employees', search, show, offset],
+    queryFn: () => getEmployees(search, show, offset, pageSize),
   })
   const createdEmployee = (location.state as { createdEmployee?: string } | null)?.createdEmployee
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setSearch(searchInput.trim())
+    setOffset(0)
   }
 
   return (
@@ -51,12 +57,14 @@ export default function HumanResourcesEmployeeDirectoryPage() {
               <h2 className="text-xl font-semibold text-slate-900">Employee directory</h2>
               <p className="mt-1 text-sm text-slate-600">Search employees in your permitted tenant and location scope.</p>
             </div>
-            <Link
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-              to="/hrms/employees/new"
-            >
-              New employee
-            </Link>
+            {session?.permissions.includes('employees.manage') && (
+              <Link
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                to="/hrms/employees/new"
+              >
+                New employee
+              </Link>
+            )}
           </div>
 
           {createdEmployee && (
@@ -95,11 +103,18 @@ export default function HumanResourcesEmployeeDirectoryPage() {
 
           <div className="mt-5">
             <div aria-label="Employee status filters" className="flex flex-wrap gap-2" role="group">
-              {statusFilters.map((filter, index) => (
+              {statusFilters.map((filter) => (
                 <button
-                  aria-pressed={index === 0}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-500 disabled:cursor-not-allowed"
-                  disabled
+                  aria-pressed={show === filter.query}
+                  className={`rounded-full border px-3 py-1.5 text-sm ${
+                    show === filter.query
+                      ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-700'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                  onClick={() => {
+                    setShow(filter.query)
+                    setOffset(0)
+                  }}
                   key={filter.query}
                   title={`MISBA filter value: show=${filter.query}`}
                   type="button"
@@ -109,7 +124,7 @@ export default function HumanResourcesEmployeeDirectoryPage() {
               ))}
             </div>
             <p className="mt-2 text-xs text-slate-500">
-              Status filters are unavailable because employee lifecycle status is not stored in New POS.
+              Employee numbers are not shown because their generation rules are not verified.
             </p>
           </div>
 
@@ -146,7 +161,7 @@ export default function HumanResourcesEmployeeDirectoryPage() {
                     <td className="px-3 py-3 text-slate-700">
                       {employee.work_location_name ?? 'Company-wide'}
                     </td>
-                    <td className="px-3 py-3 text-slate-500">Not tracked</td>
+                    <td className="px-3 py-3 text-slate-700">{employee.status ?? 'Not tracked'}</td>
                   </tr>
                 ))}
                 {!employeesQuery.isPending && employeesQuery.data?.items.length === 0 && (
@@ -160,6 +175,38 @@ export default function HumanResourcesEmployeeDirectoryPage() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+            <p>
+              {employeesQuery.data && employeesQuery.data.total > 0
+                ? `Showing ${offset + 1}–${Math.min(
+                    offset + employeesQuery.data.items.length,
+                    employeesQuery.data.total,
+                  )} of ${employeesQuery.data.total}`
+                : 'No employees to display'}
+            </p>
+            <div className="flex gap-2">
+              <button
+                className="rounded-lg border border-slate-300 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={offset === 0 || employeesQuery.isFetching}
+                onClick={() => setOffset(Math.max(0, offset - pageSize))}
+                type="button"
+              >
+                Previous
+              </button>
+              <button
+                className="rounded-lg border border-slate-300 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={
+                  employeesQuery.isFetching ||
+                  !employeesQuery.data ||
+                  offset + employeesQuery.data.items.length >= employeesQuery.data.total
+                }
+                onClick={() => setOffset(offset + pageSize)}
+                type="button"
+              >
+                Next
+              </button>
+            </div>
           </div>
         </section>
       </section>
